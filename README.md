@@ -1,1 +1,16 @@
-# st
+# Stock Analysis Project
+
+This project analyzes hot stocks, performs momentum analysis, and sends daily email reports. The codebase is organized into modular components under `src/stock_analysis`:
+
+- `config.py` – central configuration settings.
+- `data.py` – data retrieval and persistence utilities.
+- `analysis.py` – trend, momentum, and streak analyses.
+- `notification.py` – email report generation and delivery.
+- `scheduler.py` – orchestrates the daily job and scheduling.
+
+Install dependencies and run:
+
+```bash
+pip install -r requirements.txt
+python main.py
+```

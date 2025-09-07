@@ -1,0 +1,5 @@
+akshare
+baostock
+pandas
+schedule
+openai
