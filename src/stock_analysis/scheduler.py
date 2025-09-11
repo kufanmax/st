@@ -34,7 +34,6 @@ def run_job(config: Config) -> None:
 
 def schedule_job(config: Config) -> None:
     """设置定时任务"""
-    schedule.every().day.at(config.NEWS_FETCH_TIME).do(fetch_news, config)
     for day in [
         schedule.every().monday,
         schedule.every().tuesday,
@@ -42,10 +41,15 @@ def schedule_job(config: Config) -> None:
         schedule.every().thursday,
         schedule.every().friday,
     ]:
-        day.at("16:00").do(run_job, config)
+        day.at(config.NEWS_FETCH_TIME).do(fetch_news, config)
+        day.at(config.ANALYSIS_TIME).do(run_job, config)
     fetch_news(config)
     run_job(config)
-    logger.info("定时任务已设置，将在每天 %s 获取新闻并在每个工作日下午4点运行分析。", config.NEWS_FETCH_TIME)
+    logger.info(
+        "定时任务已设置，将在每个工作日 %s 获取新闻并在 %s 运行分析。",
+        config.NEWS_FETCH_TIME,
+        config.ANALYSIS_TIME,
+    )
     logger.info("%s", "="*50)
     logger.info("[%s] 启动：进入定时待机循环...", datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     while True:

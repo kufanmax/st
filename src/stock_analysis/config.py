@@ -11,6 +11,7 @@ class Config:
     KIMI_API_KEY: str = 'sk-'
     KIMI_BASE_URL: str = 'https://api.moonshot.cn/v1'
     NEWS_FETCH_TIME: str = '08:15'
+    ANALYSIS_TIME: str = '08:20'
     LOG_LEVEL: str = 'INFO'
     MOMENTUM_N: int = 10
     MOMENTUM_MA_PERIOD: int = 5
