@@ -5,6 +5,10 @@ import baostock as bs
 from openai import OpenAI
 
 from .config import Config
+from .logger import get_logger
+
+
+logger = get_logger(__name__)
 
 
 def generate_trend_report_html(today_df: pd.DataFrame, history_df: pd.DataFrame) -> str:
@@ -57,16 +61,16 @@ def generate_trend_report_html(today_df: pd.DataFrame, history_df: pd.DataFrame)
 
 def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config: Config) -> str:
     """对热门股票列表进行动量分析，并调用大模型生成总结报告。"""
-    print("\n" + "="*20 + " 开始执行个股动量分析 " + "="*20)
-    print(f"获取的热门股票数据:\n{hot_stocks_df}")
+    logger.info("%s", "="*20 + " 开始执行个股动量分析 " + "="*20)
+    logger.info("获取的热门股票数据:\n%s", hot_stocks_df)
     all_stock_data = {}
     lg = bs.login()
-    print('login respond error_code:', lg.error_code)
-    print('login respond error_msg:', lg.error_msg)
+    logger.info('login respond error_code: %s', lg.error_code)
+    logger.info('login respond error_msg: %s', lg.error_msg)
 
     for _, row in hot_stocks_df.iterrows():
         code, name = row.get('code'), row.get('name', row.get('code'))
-        print(f"--- 正在分析: {code} ({name}) ---")
+        logger.info("--- 正在分析: %s (%s) ---", code, name)
         try:
             if isinstance(code, str) and len(code) == 8:
                 if code.startswith("SH"):
@@ -74,12 +78,12 @@ def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config:
                 elif code.startswith("SZ"):
                     full_code = f"sz.{code[2:].lower()}"
                 else:
-                    print(f"无效的股票代码: {code}")
+                    logger.warning("无效的股票代码: %s", code)
                     continue
             else:
-                print(f"股票代码 {code} 无效，不是8位的格式")
+                logger.warning("股票代码 %s 无效，不是8位的格式", code)
                 continue
-            print(f"请求的股票代码：{full_code}")
+            logger.info("请求的股票代码：%s", full_code)
             stock_data = bs.query_history_k_data_plus(
                 full_code,
                 fields="date,open,high,low,close,volume",
@@ -103,14 +107,14 @@ def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config:
             data['Accel_MA_5D'] = data['Acceleration_1D'].rolling(window=config.MOMENTUM_MA_PERIOD).mean()
             latest_data = data[['close', 'Momentum_10D', 'Acceleration_1D', 'Accel_MA_5D']].tail(5).round(2)
             all_stock_data[f"{code} ({name})"] = {"data": latest_data}
-            print("  ✅ 数据分析成功")
+            logger.info("  ✅ 数据分析成功")
         except Exception as e:
-            print(f"  ❌ 数据分析失败: {e}")
+            logger.error("  ❌ 数据分析失败: %s", e)
         time.sleep(0.5)
     bs.logout()
     if not all_stock_data:
         return "<h4>动量分析报告</h4><p>未能采集到足够的个股数据，无法生成AI分析报告。</p>"
-    print("\n" + "="*20 + " 正在整合数据并调用大模型 " + "="*20)
+    logger.info("%s", "="*20 + " 正在整合数据并调用大模型 " + "="*20)
     data_string = "\n".join([f"--- 股票: {key} ---\n{value['data'].to_string()}\n" for key, value in all_stock_data.items()])
     final_prompt = f"""
 你是一位顶级的市场分析师，擅长从批量数据和财经新闻中快速提炼要点与全局洞察，并将其结合形成深刻的市场解读。
@@ -145,9 +149,9 @@ def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config:
  """
     try:
         if not config.DEEPSEEK_API_KEY or "YOUR_DEEPSEEK_API_KEY" in config.DEEPSEEK_API_KEY:
-            print("⚠️ 未配置有效的DeepSeek API Key，跳过大模型分析。")
+            logger.warning("未配置有效的DeepSeek API Key，跳过大模型分析。")
             return "<h4>动量分析报告</h4><p>未配置有效的API Key，已跳过大模型分析。</p>"
-        print("🚀 正在生成AI分析报告，请稍候...")
+        logger.info("正在生成AI分析报告，请稍候...")
         client = OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url="https://api.moonshot.cn/v1")
         response = client.chat.completions.create(
             model="kimi-k2-0711-preview",
@@ -157,10 +161,10 @@ def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config:
         )
         final_report = response.choices[0].message.content.strip()
         report_html = final_report.replace('\n', '<br>')
-        print("✅ AI分析报告生成成功。")
+        logger.info("AI分析报告生成成功。")
         return f"<h4>动量分析与AI总结报告</h4>{report_html}"
     except Exception as e:
-        print(f"❌ 生成AI报告失败: {e}")
+        logger.error("生成AI报告失败: %s", e)
         return f"<h4>动量分析报告</h4><p>调用大模型生成报告时发生错误: {e}</p>"
 
 
@@ -168,7 +172,7 @@ def analyze_consecutive_streaks_html(today_df: pd.DataFrame, history_df: pd.Data
     """分析并生成连续3天及以上上榜的股票报告"""
     if history_df.empty:
         return ""
-    print("正在分析连续上榜股票...")
+    logger.info("正在分析连续上榜股票...")
     unique_dates = sorted(pd.to_datetime(history_df['date']).unique(), reverse=True)
     if len(unique_dates) < min_streak:
         return ""

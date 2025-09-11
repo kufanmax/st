@@ -8,6 +8,10 @@ from email.utils import formataddr
 import pandas as pd
 
 from .config import Config
+from .logger import get_logger
+
+
+logger = get_logger(__name__)
 
 
 def send_email(trend_report_html: str, consecutive_report_html: str, momentum_report_html: str, config: Config) -> None:
@@ -41,18 +45,18 @@ def send_email(trend_report_html: str, consecutive_report_html: str, momentum_re
         excel_part.add_header('Content-Disposition', 'attachment', filename=os.path.basename(config.HISTORY_FILE))
         msg.attach(excel_part)
     if os.path.exists(config.NEWS_FILE):
-        print(f"正在添加附件: {config.NEWS_FILE}")
+        logger.info("正在添加附件: %s", config.NEWS_FILE)
         with open(config.NEWS_FILE, 'rb') as f:
             txt_part = MIMEApplication(f.read(), _subtype="plain")
         txt_part.add_header('Content-Disposition', 'attachment', filename=os.path.basename(config.NEWS_FILE))
         msg.attach(txt_part)
     else:
-        print(f"警告：附件文件 {config.NEWS_FILE} 不存在，已跳过。")
+        logger.warning("附件文件 %s 不存在，已跳过。", config.NEWS_FILE)
     try:
-        print("正在连接邮件服务器并发送邮件...")
+        logger.info("正在连接邮件服务器并发送邮件...")
         with smtplib.SMTP_SSL('smtp.qq.com', 465) as smtp:
             smtp.login(config.SENDER_EMAIL, config.SENDER_PASSWORD)
             smtp.sendmail(config.SENDER_EMAIL, config.RECEIVER_EMAIL, msg.as_string())
-        print("✅ 邮件发送成功！")
+        logger.info("邮件发送成功！")
     except Exception as e:
-        print(f"❌ 邮件发送失败，错误: {e}")
+        logger.error("邮件发送失败，错误: %s", e)
