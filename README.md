@@ -14,3 +14,5 @@ Install dependencies and run:
 pip install -r requirements.txt
 python main.py
 ```
+
+The scheduler is configured to execute the analysis every weekday at 16:00 (4 PM).

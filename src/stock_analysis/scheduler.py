@@ -29,14 +29,21 @@ def run_job(config: Config) -> None:
 
 def schedule_job(config: Config) -> None:
     """设置定时任务"""
-    schedule.every().day.at("08:25").do(run_job, config)
+    for day in [
+        schedule.every().monday,
+        schedule.every().tuesday,
+        schedule.every().wednesday,
+        schedule.every().thursday,
+        schedule.every().friday,
+    ]:
+        day.at("16:00").do(run_job, config)
     run_job(config)
-    print("定时任务已设置，将在每天早上8点25分运行。")
+    print("定时任务已设置，将在每个工作日下午4点运行。")
     print("="*50)
     print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 启动：进入定时待机循环...")
     while True:
         try:
-            print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 循环开始，检查是否有待(定任务...")
+            print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 循环开始，检查是否有待定任务...")
             schedule.run_pending()
             print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 任务检查完毕，准备休眠 60 秒...")
             time.sleep(60)
