@@ -17,5 +17,5 @@ pip install -r requirements.txt
 python main.py
 ```
 
-The scheduler fetches news every weekday at 08:15 and runs the analysis at 08:20.
+The scheduler fetches news and runs the analysis every weekday at 08:20 (configurable via `Config.SCHEDULE_TIME`).
 Logging output defaults to INFO level and can be adjusted via `Config.LOG_LEVEL`.

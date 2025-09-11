@@ -5,7 +5,11 @@ from datetime import datetime
 
 from .config import Config
 from .data import get_daily_data, load_history, save_history, read_txt_file
-from .analysis import generate_trend_report_html, analyze_consecutive_streaks_html, perform_momentum_analysis
+from .analysis import (
+    generate_trend_report_html,
+    analyze_consecutive_streaks_html,
+    perform_momentum_analysis,
+)
 from .notification import send_email
 from .logger import get_logger
 from .news import fetch_news
@@ -32,6 +36,12 @@ def run_job(config: Config) -> None:
     logger.info("[%s] === 本次任务执行完毕 ===", pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S'))
 
 
+def _run_daily_tasks(config: Config) -> None:
+    """先获取新闻再运行分析任务"""
+    fetch_news(config)
+    run_job(config)
+
+
 def schedule_job(config: Config) -> None:
     """设置定时任务"""
     for day in [
@@ -41,14 +51,11 @@ def schedule_job(config: Config) -> None:
         schedule.every().thursday,
         schedule.every().friday,
     ]:
-        day.at(config.NEWS_FETCH_TIME).do(fetch_news, config)
-        day.at(config.ANALYSIS_TIME).do(run_job, config)
-    fetch_news(config)
-    run_job(config)
+        day.at(config.SCHEDULE_TIME).do(_run_daily_tasks, config)
+    _run_daily_tasks(config)
     logger.info(
-        "定时任务已设置，将在每个工作日 %s 获取新闻并在 %s 运行分析。",
-        config.NEWS_FETCH_TIME,
-        config.ANALYSIS_TIME,
+        "定时任务已设置，将在每个工作日 %s 获取新闻并运行分析。",
+        config.SCHEDULE_TIME,
     )
     logger.info("%s", "="*50)
     logger.info("[%s] 启动：进入定时待机循环...", datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
