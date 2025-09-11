@@ -251,6 +251,7 @@ def get_hot100_codes(limit=TOP_LIMIT):
         raise RuntimeError(f"未在热股榜中找到‘代码’列，列名列表：{list(df.columns)}")
 
     df = df.head(limit).copy()
+    df["rank"] = range(1, len(df) + 1)  # 保留热股榜原始排名
     df["code"] = df[code_col].apply(sanitize_code)
     df["name"] = df[name_col] if name_col else ""
 
@@ -276,7 +277,8 @@ def get_hot100_codes(limit=TOP_LIMIT):
             df = df2
 
     df = df.drop_duplicates(subset=["code"])
-    return df[["code","name"]].reset_index(drop=True)
+    df = df.sort_values("rank")
+    return df[["rank", "code", "name"]].reset_index(drop=True)
 
 def get_stock_df(code, start=DEFAULT_START):
     k = fetch_stock_hist(code, start.replace("-", ""), datetime.today().strftime("%Y%m%d"))
@@ -386,6 +388,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
     log("开始逐只处理（带限速/重试），请稍候...")
     for i, row in enumerate(hot.itertuples(index=False), 1):
         code, name = row.code, getattr(row, "name", "")
+        rank = getattr(row, "rank", i)
         try:
             df = get_stock_df(code, start=start)
             if len(df) < 210:
@@ -412,6 +415,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
             )
             if entry_sig: buys += 1
             results_entry.append({
+                "rank": int(rank),
                 "date": df.index[-1].date(),
                 "code": code, "name": name,
                 "close": round(float(last["close"]), 3),
@@ -428,6 +432,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
         except Exception as e:
             errors += 1
             results_entry.append({
+                "rank": int(rank),
                 "date": datetime.now().date(),
                 "code": code, "name": name,
                 "close": np.nan, "MA20": np.nan, "MA50": np.nan, "ATR14": np.nan,
@@ -439,10 +444,11 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
         if i % 20 == 0:
             log(f"进度：{i}/{len(hot)} ... 已检测 BUY={buys}, ERROR={errors}")
 
-    df_entry = pd.DataFrame(results_entry)
+    df_entry = pd.DataFrame(results_entry).sort_values("rank")
     entry_path = outdir / f"signals_entry_{date_tag}.csv"
     df_entry.to_csv(entry_path, index=False, encoding="utf-8-sig")
     log(f"入场清单已生成：{entry_path.resolve()}  | BUY={buys}, ERROR={errors} | 样本行数={len(df_entry)}")
+    df_buy = df_entry[df_entry["entry_signal"] == "BUY"].sort_values("rank")
 
     # 出场（可选）
     if holdings_csv.exists():
@@ -552,7 +558,18 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
             summary_lines.append("出场CSV：未生成/未提供持仓")
 
         subject = f"信号汇总｜{date_tag}｜入场{buys} 出场{locals().get('sells', 0)}"
-        content = "<br>".join(summary_lines)
+
+        buy_html = ""
+        if not df_buy.empty:
+            items = "".join(
+                f"<li>{int(r.rank)}. <code>{r.code}</code> {r.name} ✅</li>"
+                for r in df_buy.itertuples()
+            )
+            buy_html = f"<h4>BUY 信号（{len(df_buy)}）</h4><ul>{items}</ul>"
+        else:
+            buy_html = "<p>暂无 BUY 信号</p>"
+
+        content = "<br>".join(summary_lines) + buy_html
 
         # 一封邮件发送两个 CSV 作为附件
         send_email(subject, content, attachments=attachments)
