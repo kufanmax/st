@@ -8,6 +8,7 @@ from .data import get_daily_data, load_history, save_history, read_txt_file
 from .analysis import generate_trend_report_html, analyze_consecutive_streaks_html, perform_momentum_analysis
 from .notification import send_email
 from .logger import get_logger
+from .news import fetch_news
 
 
 logger = get_logger(__name__)
@@ -33,6 +34,7 @@ def run_job(config: Config) -> None:
 
 def schedule_job(config: Config) -> None:
     """设置定时任务"""
+    schedule.every().day.at(config.NEWS_FETCH_TIME).do(fetch_news, config)
     for day in [
         schedule.every().monday,
         schedule.every().tuesday,
@@ -41,8 +43,9 @@ def schedule_job(config: Config) -> None:
         schedule.every().friday,
     ]:
         day.at("16:00").do(run_job, config)
+    fetch_news(config)
     run_job(config)
-    logger.info("定时任务已设置，将在每个工作日下午4点运行。")
+    logger.info("定时任务已设置，将在每天 %s 获取新闻并在每个工作日下午4点运行分析。", config.NEWS_FETCH_TIME)
     logger.info("%s", "="*50)
     logger.info("[%s] 启动：进入定时待机循环...", datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     while True:

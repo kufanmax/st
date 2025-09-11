@@ -8,6 +8,7 @@ This project analyzes hot stocks, performs momentum analysis, and sends daily em
 - `notification.py` – email report generation and delivery.
 - `scheduler.py` – orchestrates the daily job and scheduling.
 - `logger.py` – configures unified logging across modules.
+- `news.py` – fetches daily news summaries for inclusion in reports.
 
 Install dependencies and run:
 
@@ -16,5 +17,5 @@ pip install -r requirements.txt
 python main.py
 ```
 
-The scheduler is configured to execute the analysis every weekday at 16:00 (4 PM).
+The scheduler fetches news each day at 08:15 and executes the analysis every weekday at 16:00 (4 PM).
 Logging output defaults to INFO level and can be adjusted via `Config.LOG_LEVEL`.
