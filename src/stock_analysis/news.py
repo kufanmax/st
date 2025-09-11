@@ -31,8 +31,8 @@ def _chat(client: OpenAI, messages: List[Dict[str, str]]) -> Choice:
 
 def fetch_news(config: Config) -> None:
     """获取财经新闻并保存到指定文件"""
-    if not config.DEEPSEEK_API_KEY or "YOUR_DEEPSEEK_API_KEY" in config.DEEPSEEK_API_KEY:
-        logger.warning("未配置有效的DeepSeek API Key，跳过新闻获取。")
+    if not config.KIMI_API_KEY or "YOUR_KIMI_API_KEY" in config.KIMI_API_KEY:
+        logger.warning("未配置有效的Kimi API Key，跳过新闻获取。")
         return
 
     yesterday = datetime.now() - timedelta(days=1)
@@ -47,7 +47,7 @@ def fetch_news(config: Config) -> None:
         },
     ]
 
-    client = OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url=config.DEEPSEEK_BASE_URL)
+    client = OpenAI(api_key=config.KIMI_API_KEY, base_url=config.KIMI_BASE_URL)
     finish_reason = None
     while finish_reason is None or finish_reason == "tool_calls":
         choice = _chat(client, messages)

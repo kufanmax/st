@@ -148,11 +148,11 @@ def perform_momentum_analysis(hot_stocks_df: pd.DataFrame, content: str, config:
 5. **总体建议与风险**
  """
     try:
-        if not config.DEEPSEEK_API_KEY or "YOUR_DEEPSEEK_API_KEY" in config.DEEPSEEK_API_KEY:
-            logger.warning("未配置有效的DeepSeek API Key，跳过大模型分析。")
+        if not config.KIMI_API_KEY or "YOUR_KIMI_API_KEY" in config.KIMI_API_KEY:
+            logger.warning("未配置有效的Kimi API Key，跳过大模型分析。")
             return "<h4>动量分析报告</h4><p>未配置有效的API Key，已跳过大模型分析。</p>"
         logger.info("正在生成AI分析报告，请稍候...")
-        client = OpenAI(api_key=config.DEEPSEEK_API_KEY, base_url="https://api.moonshot.cn/v1")
+        client = OpenAI(api_key=config.KIMI_API_KEY, base_url=config.KIMI_BASE_URL)
         response = client.chat.completions.create(
             model="kimi-k2-0711-preview",
             messages=[{"role": "user", "content": final_prompt}],
