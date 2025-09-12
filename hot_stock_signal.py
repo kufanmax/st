@@ -467,6 +467,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
         c_name  = getcol(h, ["name","名称","股票名称"])
         c_entry = getcol(h, ["entry_date","建仓日期","入场日期"])
         c_price = getcol(h, ["entry_price","建仓价格","入场价格"])
+        c_shares = getcol(h, ["shares","持仓数量","数量","股数"])
 
         # 向量化清洗代码列（提取1~6位数字并左侧补零到6位），并复用 sanitize_code
         h[c_code] = (h[c_code].astype(str).str.upper()
@@ -481,6 +482,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
 
         rows_exit = []
         sells = 0
+        total_pnl = 0.0
         # 使用 iterrows 避免 itertuples 在中文/特殊列名上的坑
         for _idx, rr in h.iterrows():
             raw_code = rr.get(c_code, "")
@@ -491,27 +493,43 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
                 entry_price = float(str(rr.get(c_price, "")).replace(",", "").strip())
             except Exception:
                 entry_price = np.nan
+            try:
+                shares = int(float(str(rr.get(c_shares, "0")).replace(",", "").strip()))
+            except Exception:
+                shares = 0
 
             if not code or not re.fullmatch(r"\d{6}", code or ""):
                 rows_exit.append({
                     "date": datetime.now().date(),
                     "code": str(raw_code), "name": name,
-                    "signal": "ERROR", "reason": "无效代码（未能提取6位数字）"
+                    "shares": shares,
+                    "entry_price": entry_price,
+                    "pnl": 0.0,
+                    "signal": "ERROR", "reason": "无效代码（未能提取6位数字）",
                 }); continue
             if pd.isna(entry_price):
                 rows_exit.append({
                     "date": datetime.now().date(),
                     "code": code, "name": name,
-                    "signal": "ERROR", "reason": "入场价格无效"
+                    "shares": shares,
+                    "entry_price": entry_price,
+                    "pnl": 0.0,
+                    "signal": "ERROR", "reason": "入场价格无效",
                 }); continue
 
             try:
                 df = get_stock_df(code, start=start)
                 res = exit_signal_now(df, entry_price=entry_price, entry_date=entry_date)
+                price_now = res["details"].get("price", float('nan'))
+                pnl = (price_now - entry_price) * shares if not pd.isna(price_now) else 0.0
+                total_pnl += pnl
                 if res["signal"] == "SELL": sells += 1
                 rows_exit.append({
                     "date": df.index[-1].date(),
                     "code": code, "name": name,
+                    "shares": shares,
+                    "entry_price": entry_price,
+                    "pnl": round(float(pnl), 2),
                     "signal": res["signal"],
                     "reason": res["reason"],
                     **res["details"]
@@ -520,6 +538,9 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
                 rows_exit.append({
                     "date": datetime.now().date(),
                     "code": code, "name": name,
+                    "shares": shares,
+                    "entry_price": entry_price,
+                    "pnl": 0.0,
                     "signal": "ERROR", "reason": f"{type(e).__name__}: {e}"
                 })
             time.sleep(max(sleep_secs, 0) * 0.5)
@@ -527,7 +548,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
         df_exit = pd.DataFrame(rows_exit)
         exit_path = outdir / f"signals_exit_{date_tag}.csv"
         df_exit.to_csv(exit_path, index=False, encoding="utf-8-sig")
-        log(f"出场清单已生成：{exit_path.resolve()}  | SELL={sells}")
+        log(f"出场清单已生成：{exit_path.resolve()}  | SELL={sells} | 总盈亏={total_pnl:.2f}")
     else:
         log(f"未检测到 holdings.csv（查找路径：{Path(holdings_csv).resolve()}），跳过出场判定。")
         log("可在同目录创建 holdings.csv，列包含：code,name,entry_date(YYYY-MM-DD),entry_price,shares")
@@ -551,7 +572,7 @@ def run_signals(start, outdir: Path, holdings_csv: Path, account_equity: float,
             attachments.append(exit_path)
             summary_lines.append(f"出场CSV：{exit_path.resolve()}")
             try:
-                summary_lines.append(f"SELL 数量：{sells}")
+                summary_lines.append(f"SELL 数量：{sells}；总盈亏：{total_pnl:.2f}")
             except NameError:
                 pass
         else:
